@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Simulador de Muestreo – Mobile First</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  // Tailwind dark mode class strategy
+  tailwind.config = { darkMode: 'class' }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root { --ring: 0 0 0 3px rgba(37,99,235,.25); }
+  input:focus, select:focus, textarea:focus { outline: none; box-shadow: var(--ring); }
+  .chip { display:inline-flex; align-items:center; gap:.4rem; padding:.2rem .6rem; border-radius:999px; background:#eef2ff; font-size:.8rem; }
+  .fab { position: fixed; right: 1rem; bottom: 1rem; z-index: 50; }
+</style>
+</head>
+<body class="h-full bg-gray-50 text-gray-800 dark:bg-gray-900 dark:text-gray-100" style="font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial">
+<div class="min-h-full max-w-3xl mx-auto p-4 md:p-6">
+
+  <!-- Header -->
+  <header class="mb-4 flex items-center justify-between">
+    <div>
+      <h1 class="text-2xl font-extrabold text-blue-700 dark:text-indigo-300">🎯 Simulador de Muestreo</h1>
+      <p class="text-sm text-gray-600 dark:text-gray-400">Harvey_Sanabria</p>
+    </div>
+    <button id="toggleTheme" class="px-3 py-1 rounded border text-sm hover:bg-gray-100 dark:hover:bg-gray-800">
+      🌙 / ☀️
+    </button>
+  </header>
+
+  <!-- Accordions -->
+  <section class="space-y-3">
+
+    <!-- 1. Población y precisión -->
+    <details class="bg-white dark:bg-gray-800 rounded-xl shadow border border-gray-100 dark:border-gray-800" open>
+      <summary class="cursor-pointer list-none p-4 font-semibold text-blue-600 dark:text-indigo-300">
+        1) Población y precisión
+      </summary>
+      <div class="px-4 pb-4 space-y-3">
+        <div>
+          <label class="block text-sm mb-1">Tamaño de la población (N)</label>
+          <input id="N" type="number" min="1" class="w-full p-3 border rounded bg-white dark:bg-gray-900 dark:border-gray-700" placeholder="Ej. 5000" value="5000">
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-sm mb-1">Nivel de confianza</label>
+            <select id="conf" class="w-full p-3 border rounded bg-white dark:bg-gray-900 dark:border-gray-700">
+              <option value="90">90%</option>
+              <option value="95" selected>95%</option>
+              <option value="99">99%</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm mb-1">Margen de error (%)</label>
+            <input id="err" type="number" min="0.5" step="0.5" class="w-full p-3 border rounded bg-white dark:bg-gray-900 dark:border-gray-700" placeholder="Ej. 5" value="5">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm mb-1">Proporción esperada (p)</label>
+          <input id="p" type="number" step="0.01" min="0.01" max="0.99" class="w-full p-3 border rounded bg-white dark:bg-gray-900 dark:border-gray-700" placeholder="0.5 si se desconoce" value="0.5">
+          <small class="text-gray-500 dark:text-gray-400">Se aplica corrección por población finita.</small>
+        </div>
+      </div>
+    </details>
+
+    <!-- 2. Tipo de muestreo -->
+    <details class="bg-white dark:bg-gray-800 rounded-xl shadow border border-gray-100 dark:border-gray-800">
+      <summary class="cursor-pointer list-none p-4 font-semibold text-blue-600 dark:text-indigo-300">
+        2) Tipo de muestreo
+      </summary>
+      <div class="px-4 pb-4 space-y-3">
+        <select id="tipo" class="w-full p-3 border rounded bg-white dark:bg-gray-900 dark:border-gray-700">
+          <option value="aleatorio">Aleatorio simple</option>
+          <option value="sistematico">Sistemático</option>
+          <option value="estratificado">Estratificado</option>
+          <option value="conglomerados">Por conglomerados</option>
+        </select>
+
+        <!-- Sistemático -->
+        <div id="box-sist" class="hidden">
+          <div class="chip mb-2">Sistemático <span id="chip-k"></span></div>
+          <label class="block text-sm mb-1">Semilla (inicio aleatorio entre 1 y k)</label>
+          <input id="semilla" type="number" min="1" class="w-full p-3 border rounded bg-white dark:bg-gray-900 dark:border-gray-700" placeholder="Se autogenera">
+          <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Evita periodicidad en el orden de la lista.</p>
+        </div>
+
+        <!-- Estratificado -->
+        <div id="box-estr" class="hidden">
+          <div class="chip mb-2">Estratificado</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-sm mb-1">N.º de estratos</label>
+              <input id="numEstratos" type="number" min="2" max="8" value="3" class="w-full p-3 border rounded bg-white dark:bg-gray-900 dark:border-gray-700">
+            </div>
+            <div class="flex items-end">
+              <button id="btnEstratos" class="w-full bg-indigo-600 text-white py-2.5 rounded hover:bg-indigo-700">Definir estratos</button>
+            </div>
+          </div>
+          <div id="estratosForm" class="mt-3 space-y-2"></div>
+        </div>
+
+        <!-- Conglomerados -->
+        <div id="box-cong" class="hidden">
+          <div class="chip mb-2">Conglomerados</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-sm mb-1">N.º de conglomerados (población)</label>
+              <input id="G" type="number" min="2" class="w-full p-3 border rounded bg-white dark:bg-gray-900 dark:border-gray-700" placeholder="Ej. 50" value="50">
+            </div>
+            <div>
+              <label class="block text-sm mb-1">Tamaño promedio del conglomerado</label>
+              <input id="Gc" type="number" min="1" class="w-full p-3 border rounded bg-white dark:bg-gray-900 dark:border-gray-700" placeholder="Ej. 100" value="100">
+            </div>
+          </div>
+          <small class="text-gray-500 dark:text-gray-400">Para demo se asume tamaño similar de clusters.</small>
+        </div>
+      </div>
+    </details>
+
+    <!-- 3. Efecto de diseño -->
+    <details class="bg-white dark:bg-gray-800 rounded-xl shadow border border-gray-100 dark:border-gray-800">
+      <summary class="cursor-pointer list-none p-4 font-semibold text-blue-600 dark:text-indigo-300">
+        3) Efecto de diseño (DEFF)
+      </summary>
+      <div class="px-4 pb-4 space-y-3">
+        <div class="flex items-center gap-3">
+          <label class="w-28 text-sm">DEFF</label>
+          <input id="deff" type="number" min="0.5" step="0.05" value="1.00"
+                 class="flex-1 p-3 border rounded bg-white dark:bg-gray-900 dark:border-gray-700">
+        </div>
+        <div class="text-xs text-gray-500 dark:text-gray-400">
+          Sugeridos: Aleatorio 1.00 · Sistemático 1.00 · Estratificado 0.90 · Conglomerados 1.50
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <!-- Resultados -->
+  <section class="mt-4 grid gap-3 md:grid-cols-2">
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow p-4">
+      <h3 class="font-semibold text-blue-600 dark:text-indigo-300 mb-2">Resultado</h3>
+      <div id="resumen" class="text-lg"></div>
+      <div id="detalles" class="mt-2 text-sm text-gray-700 dark:text-gray-300 space-y-1"></div>
+    </div>
+
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow p-4">
+      <h3 class="font-semibold text-blue-600 dark:text-indigo-300 mb-2">Gráfica de sensibilidad</h3>
+      <p class="text-sm text-gray-600 dark:text-gray-400 mb-2">Tamaño de muestra vs. margen de error y confianza.</p>
+      <div class="flex gap-2 mb-2">
+        <button data-cf="90" class="btnCf px-3 py-1 rounded bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-sm">90%</button>
+        <button data-cf="95" class="btnCf px-3 py-1 rounded bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-sm">95%</button>
+        <button data-cf="99" class="btnCf px-3 py-1 rounded bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-sm">99%</button>
+      </div>
+      <canvas id="chart" height="210"></canvas>
+    </div>
+  </section>
+
+  <!-- Tablas específicas -->
+  <section class="mt-4 grid gap-3 md:grid-cols-2">
+    <div id="tablaEstratos" class="bg-white dark:bg-gray-800 p-4 rounded-xl shadow hidden">
+      <h3 class="font-semibold text-blue-600 dark:text-indigo-300 mb-2">Asignación por estratos (proporcional)</h3>
+      <div class="overflow-x-auto">
+        <table class="min-w-full border text-sm">
+          <thead class="bg-gray-50 dark:bg-gray-700">
+            <tr>
+              <th class="p-2 border">Estrato</th>
+              <th class="p-2 border">Nᵢ</th>
+              <th class="p-2 border">Proporción</th>
+              <th class="p-2 border">nᵢ asignado</th>
+            </tr>
+          </thead>
+          <tbody id="bodyEstratos"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="tablaCong" class="bg-white dark:bg-gray-800 p-4 rounded-xl shadow hidden">
+      <h3 class="font-semibold text-blue-600 dark:text-indigo-300 mb-2">Selección de conglomerados</h3>
+      <div class="text-sm text-gray-700 dark:text-gray-300" id="bodyCong"></div>
+    </div>
+  </section>
+
+  <footer class="mt-6 text-xs text-gray-500 dark:text-gray-400">
+    Fórmula base: <span class="font-mono">n = (Z²·p·(1−p))/E²</span>; corrección finita: <span class="font-mono">n = n0 / (1 + (n0−1)/N)</span>.
+    Ajuste por diseño: <span class="font-mono">nₐ = n·DEFF</span>.
+  </footer>
+</div>
+
+<!-- FAB calcular -->
+<button id="calcular" class="fab bg-blue-600 text-white rounded-full shadow-lg px-5 py-3 text-base font-semibold hover:bg-blue-700">
+  Calcular
+</button>
+
+<!-- Reset flotante en desktop -->
+<button id="reset" class="hidden md:block fixed right-1 bottom-16 bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100 rounded-full shadow px-4 py-2 text-sm hover:bg-gray-200 dark:hover:bg-gray-600">
+  Limpiar
+</button>
+
+<script>
+  // THEME
+  const root = document.documentElement;
+  const savedTheme = localStorage.getItem('theme');
+  if(savedTheme === 'dark') root.classList.add('dark');
+  const toggleTheme = document.getElementById('toggleTheme');
+  toggleTheme.addEventListener('click', ()=>{
+    root.classList.toggle('dark');
+    localStorage.setItem('theme', root.classList.contains('dark') ? 'dark' : 'light');
+  });
+
+  // Helpers
+  const ZMAP = {90:1.645, 95:1.96, 99:2.576};
+  const fmt = x => new Intl.NumberFormat('es-CO').format(x);
+  function calc_n(N, Z, E, p){
+    const n0 = (Z*Z * p * (1-p)) / (E*E);
+    return n0 / (1 + (n0 - 1)/N);
+  }
+
+  // DOM refs
+  const tipo = document.getElementById('tipo');
+  const deff = document.getElementById('deff');
+  const boxSist = document.getElementById('box-sist');
+  const boxEstr = document.getElementById('box-estr');
+  const boxCong = document.getElementById('box-cong');
+  const resumen = document.getElementById('resumen');
+  const detalles = document.getElementById('detalles');
+
+  function toggleBoxes(){
+    boxSist.classList.add('hidden');
+    boxEstr.classList.add('hidden');
+    boxCong.classList.add('hidden');
+    if (tipo.value === 'aleatorio'){ deff.value = '1.00'; }
+    if (tipo.value === 'sistematico'){ boxSist.classList.remove('hidden'); deff.value = '1.00'; }
+    if (tipo.value === 'estratificado'){ boxEstr.classList.remove('hidden'); deff.value = '0.90'; }
+    if (tipo.value === 'conglomerados'){ boxCong.classList.remove('hidden'); deff.value = '1.50'; }
+    document.getElementById('tablaEstratos').classList.add('hidden');
+    document.getElementById('tablaCong').classList.add('hidden');
+  }
+  tipo.addEventListener('change', toggleBoxes);
+  toggleBoxes();
+
+  // Estratos UI
+  document.getElementById('btnEstratos').addEventListener('click', ()=>{
+    const k = parseInt(document.getElementById('numEstratos').value || 0);
+    const container = document.getElementById('estratosForm');
+    container.innerHTML = '';
+    for(let i=1;i<=k;i++){
+      const row = document.createElement('div');
+      row.className='grid grid-cols-1 sm:grid-cols-3 gap-2';
+      row.innerHTML = `
+        <input data-estrato="${i}" placeholder="Nombre (Ej. 18-25)" class="p-3 border rounded bg-white dark:bg-gray-900 dark:border-gray-700" />
+        <input data-Ni="${i}" type="number" min="1" placeholder="Nᵢ" class="p-3 border rounded bg-white dark:bg-gray-900 dark:border-gray-700" />
+        <input data-Wi="${i}" type="number" step="0.01" min="0" max="1" placeholder="Proporción (opcional)" class="p-3 border rounded bg-white dark:bg-gray-900 dark:border-gray-700" />
+      `;
+      container.appendChild(row);
+    }
+    const hint = document.createElement('div');
+    hint.className='text-xs text-gray-500 dark:text-gray-400';
+    hint.textContent = 'Puedes ingresar Nᵢ por estrato (suma ≈ N). Si no das proporción, se usa Nᵢ/N.';
+    container.appendChild(hint);
+  });
+
+  // Chart
+  let chart;
+  function renderChart(N, p, deffVal, confSel){
+    const ctx = document.getElementById('chart').getContext('2d');
+    const errs = [1,2,3,4,5,6,7,8,9,10];
+    const datasets = [90,95,99].map(cf=>{
+      const Z = ZMAP[cf];
+      const data = errs.map(e=>{
+        const E = e/100;
+        const n = calc_n(N, Z, E, p)*deffVal;
+        return Math.round(n);
+      });
+      return {
+        label: `Confianza ${cf}%`,
+        data,
+        tension: .25,
+        borderWidth: (cf==confSel?3:1.5),
+        pointRadius: 0
+      };
+    });
+    if(chart) chart.destroy();
+    chart = new Chart(ctx, {
+      type: 'line',
+      data: { labels: errs.map(e=>e+'%'), datasets },
+      options: {
+        responsive: true,
+        plugins: { legend: { position:'bottom' } },
+        scales: {
+          y: { beginAtZero:true, title:{display:true, text:'Tamaño de muestra (nₐ)'} },
+          x: { title:{display:true, text:'Margen de error'} }
+        }
+      }
+    });
+  }
+  document.querySelectorAll('.btnCf').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      const cf = parseInt(b.dataset.cf);
+      const N = parseFloat(document.getElementById('N').value||0);
+      const p = parseFloat(document.getElementById('p').value||0.5);
+      const deffVal = parseFloat(document.getElementById('deff').value||1);
+      if(N>0) renderChart(N,p,deffVal,cf);
+    });
+  });
+
+  // Calcular
+  document.getElementById('calcular').addEventListener('click', ()=>{
+    const N = parseFloat(document.getElementById('N').value);
+    const conf = parseInt(document.getElementById('conf').value);
+    const E = (parseFloat(document.getElementById('err').value))/100;
+    const pVal = parseFloat(document.getElementById('p').value);
+    const deffVal = parseFloat(document.getElementById('deff').value||1);
+
+    if(!(N>0 && E>0 && pVal>0 && pVal<1)){
+      alert('Revisa N, margen de error y p (0<p<1).');
+      return;
+    }
+    const Z = ZMAP[conf];
+    let n = calc_n(N, Z, E, pVal);
+    const nAdj = Math.ceil(n * deffVal);
+
+    resumen.innerHTML = `📈 <strong>Tamaño de muestra ajustado (nₐ): ${fmt(nAdj)}</strong> <span class="text-xs text-gray-500 dark:text-gray-400">(DEFF=${deffVal.toFixed(2)})</span>`;
+    detalles.innerHTML = `n base: ${fmt(Math.round(n))} &middot; Z=${Z} &middot; E=${(E*100).toFixed(2)}% &middot; p=${pVal}`;
+
+    // Sistemático
+    if(tipo.value==='sistematico'){
+      const k = Math.max(1, Math.round(N/nAdj));
+      const semillaInput = document.getElementById('semilla');
+      const semilla = semillaInput.value ? Math.max(1, Math.min(k, parseInt(semillaInput.value))) : Math.floor(Math.random()*k)+1;
+      semillaInput.value = semilla;
+      document.getElementById('chip-k').textContent = `· k = ${k}`;
+      detalles.innerHTML += `<br>🔁 Sistemático: inicio = ${semilla}; seleccionar cada ${k}º hasta completar nₐ.`;
+    }
+
+    // Estratificado
+    if(tipo.value==='estratificado'){
+      const cont = document.getElementById('estratosForm');
+      const rows = [...cont.querySelectorAll('.grid')];
+      let totalNi = 0;
+      const estratos = rows.map((r,idx)=>{
+        const name = r.querySelector(`[data-estrato="${idx+1}"]`)?.value || `Estrato ${idx+1}`;
+        const Ni = parseFloat(r.querySelector(`[data-Ni="${idx+1}"]`)?.value || 0);
+        const Wi = parseFloat(r.querySelector(`[data-Wi="${idx+1}"]`)?.value || -1);
+        totalNi += Ni;
+        return {name, Ni, Wi};
+      });
+      // Calcular proporciones
+      const body = document.getElementById('bodyEstratos');
+      body.innerHTML = '';
+      if(estratos.length){
+        document.getElementById('tablaEstratos').classList.remove('hidden');
+        estratos.forEach(e=>{
+          const Wi = (e.Wi>=0) ? e.Wi : (totalNi>0? e.Ni/totalNi : 1/estratos.length);
+          const ni = Math.round(Wi*nAdj);
+          body.insertAdjacentHTML('beforeend', `
+            <tr>
+              <td class="p-2 border">${e.name}</td>
+              <td class="p-2 border text-right">${fmt(e.Ni||0)}</td>
+              <td class="p-2 border text-right">${(Wi*100).toFixed(2)}%</td>
+              <td class="p-2 border text-right">${fmt(ni)}</td>
+            </tr>
+          `);
+        });
+        detalles.innerHTML += `<br>🧩 Estratificado: asignación proporcional por Nᵢ o proporciones dadas.`;
+      }
+    } else {
+      document.getElementById('tablaEstratos').classList.add('hidden');
+    }
+
+    // Conglomerados
+    if(tipo.value==='conglomerados'){
+      const G = parseInt(document.getElementById('G').value||0);
+      const Gc = parseInt(document.getElementById('Gc').value||0);
+      const nClusters = Math.max(1, Math.ceil(nAdj / Math.max(1,Gc)));
+      document.getElementById('tablaCong').classList.remove('hidden');
+      document.getElementById('bodyCong').innerHTML = `
+        <div>🗺️ Conglomerados totales (población): <strong>${fmt(G)}</strong></div>
+        <div>Tamaño promedio del conglomerado (Gc): <strong>${fmt(Gc)}</strong></div>
+        <div>Conglomerados a seleccionar (aprox.): <strong>${fmt(Math.min(G, nClusters))}</strong></div>
+        <div class="text-xs text-gray-500 dark:text-gray-400 mt-2">Nota: en práctica, el DEFF suele ser &gt;1 por correlación intra-cluster.</div>
+      `;
+      detalles.innerHTML += `<br>🏘️ Conglomerados: seleccionar aleatoriamente ${Math.min(G, nClusters)} clusters y censarlos.`;
+    } else {
+      document.getElementById('tablaCong').classList.add('hidden');
+    }
+
+    // Gráfica
+    renderChart(N, pVal, deffVal, conf);
+  });
+
+  // Reset
+  document.getElementById('reset').addEventListener('click', ()=>{
+    document.getElementById('N').value = 5000;
+    document.getElementById('conf').value = 95;
+    document.getElementById('err').value = 5;
+    document.getElementById('p').value = 0.5;
+    document.getElementById('deff').value = 1.00;
+    document.getElementById('G').value = 50;
+    document.getElementById('Gc').value = 100;
+    document.getElementById('semilla').value = '';
+    resumen.innerHTML = '';
+    detalles.innerHTML = '';
+    const body = document.getElementById('bodyEstratos');
+    if(body) body.innerHTML = '';
+    document.getElementById('tablaEstratos').classList.add('hidden');
+    document.getElementById('tablaCong').classList.add('hidden');
+    if(chart){ chart.destroy(); chart=null; }
+  });
+
+  // Render inicial de la gráfica
+  renderChart(5000, 0.5, 1.0, 95);
+</script>
+</body>
+</html>
